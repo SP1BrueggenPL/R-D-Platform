@@ -37,6 +37,13 @@ class Profile(models.Model):
     code_failed_attempts = models.PositiveSmallIntegerField(default=0, editable=False)
     code_locked_until = models.DateTimeField(null=True, blank=True, editable=False)
 
+    # Admin-granted exception: this account signs in with the chip number alone, no
+    # authorization code (e.g. a shared shop-floor terminal). Never honoured for admins.
+    chip_only_login = models.BooleanField(
+        default=False, verbose_name='Logowanie samym numerem chip',
+        help_text='Konto loguje się samym numerem chip, bez kodu autoryzacyjnego. Niedostępne dla administratorów.',
+    )
+
     class Meta:
         verbose_name = 'Profil (chip)'
         verbose_name_plural = 'Profile (chip)'
@@ -49,6 +56,10 @@ class Profile(models.Model):
         return self.role == self.ROLE_ADMIN
 
     # ---- authorization code ------------------------------------------------
+
+    @property
+    def signs_in_with_chip_only(self):
+        return self.chip_only_login and not self.is_admin
 
     @property
     def has_auth_code(self):

@@ -5,8 +5,8 @@ from .models import Profile
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ('chip_number', 'display_name', 'user', 'role', 'is_active_chip', 'has_code')
-    list_filter = ('role', 'is_active_chip')
+    list_display = ('chip_number', 'display_name', 'user', 'role', 'is_active_chip', 'chip_only_login', 'has_code')
+    list_filter = ('role', 'is_active_chip', 'chip_only_login')
     search_fields = ('chip_number', 'display_name', 'user__username')
     actions = ['reset_auth_codes']
 

@@ -85,6 +85,13 @@ anyone who knows a not-yet-enrolled chip number could claim it, so have the
 team sign in promptly. The migration (`accounts.0003`) is applied at startup
 like every other one.
 
+**Chip-only accounts (the one exception).** An admin can tick *Logowanie samym
+numerem chip* on a user (Użytkownicy → Edytuj) so that account signs in with the
+chip number alone, no code — meant for shared shop-floor terminals. Anyone who
+knows that chip number gets in, so it is off by default, only admins can switch
+it on, and it is never honoured for an administrator account (the form refuses
+it and the login ignores it even if set directly in the database).
+
 ## The standalone Inno Session Lab file
 
 `/inno-session-lab/` serves `inno_lab/legacy/inno_session_lab.html`.

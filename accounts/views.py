@@ -48,6 +48,11 @@ def chip_login(request):
         if profile is None:
             messages.error(request, tr(lang, 'login.err.unknown_chip'))
             ctx['chip'] = chip
+        elif profile.signs_in_with_chip_only:
+            user = authenticate(request, chip_number=chip)
+            if user is not None:
+                login(request, user)
+                return redirect(_safe_next(request))
         elif not profile.has_auth_code:
             ctx.update(stage='setup', chip=chip)
             if step == 'setup':
@@ -127,6 +132,7 @@ def user_create(request):
             display_name=form.cleaned_data['display_name'],
             role=form.cleaned_data['role'],
             is_active_chip=form.cleaned_data['is_active_chip'],
+            chip_only_login=form.cleaned_data['chip_only_login'],
         )
         messages.success(request, f"Konto \"{form.cleaned_data['display_name']}\" (chip {chip_number}) utworzone. "
                                   "Przy pierwszym logowaniu użytkownik ustawi własny kod autoryzacyjny.")
@@ -143,6 +149,7 @@ def user_edit(request, pk):
         profile.display_name = form.cleaned_data['display_name']
         profile.role = form.cleaned_data['role']
         profile.is_active_chip = form.cleaned_data['is_active_chip']
+        profile.chip_only_login = form.cleaned_data['chip_only_login']
         profile.save()
         messages.success(request, 'Zmiany zapisane.')
         return redirect('accounts:user_list')

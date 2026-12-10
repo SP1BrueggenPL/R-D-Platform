@@ -5,7 +5,9 @@ from .models import Profile
 
 
 class ChipNumberBackend(BaseBackend):
-    """Authenticates by chip number plus the user's own authorization code.
+    """Authenticates by chip number plus the user's own authorization code
+    (or by chip number alone for an account an admin has explicitly allowed that,
+    see Profile.signs_in_with_chip_only).
 
     Mirrors the badge/chip-scan login used on the shop floor: the employee
     types the chip number and then confirms with the personal code they chose
@@ -14,7 +16,7 @@ class ChipNumberBackend(BaseBackend):
     """
 
     def authenticate(self, request, chip_number=None, auth_code=None, **kwargs):
-        if not chip_number or not auth_code:
+        if not chip_number:
             return None
         try:
             profile = Profile.objects.select_related('user').get(
@@ -22,7 +24,9 @@ class ChipNumberBackend(BaseBackend):
             )
         except Profile.DoesNotExist:
             return None
-        if not profile.check_auth_code(auth_code):
+        if profile.signs_in_with_chip_only:
+            return profile.user
+        if not auth_code or not profile.check_auth_code(auth_code):
             return None
         return profile.user
 

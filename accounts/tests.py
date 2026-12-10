@@ -193,3 +193,84 @@ class ResetCodeTests(TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(Profile.objects.get(chip_number='55555').role, Profile.ROLE_INNOSESSION)
         self.assertContains(self.client.get(reverse('accounts:user_list')), 'Innosession')
+
+
+@override_settings(STORAGES=PLAIN_STORAGES)
+class ChipOnlyLoginTests(TestCase):
+    """The one allowed case where the chip number alone signs in: an account an
+    admin explicitly marked chip-only. Everyone else still needs the code."""
+
+    def make_chip_only(self, chip='30001', **kw):
+        profile = make_profile(chip, **kw)
+        profile.chip_only_login = True
+        profile.save()
+        return profile
+
+    def test_chip_only_account_signs_in_with_the_number_alone(self):
+        profile = self.make_chip_only()
+        r = self.client.post(LOGIN, {'step': 'chip', 'chip_number': '30001'})
+        self.assertRedirects(r, reverse('core:hub'), fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session['_auth_user_id']), profile.user_id)
+
+    def test_chip_only_account_is_not_asked_to_set_or_enter_a_code(self):
+        self.make_chip_only(code='Kod-1234')
+        r = self.client.post(LOGIN, {'step': 'chip', 'chip_number': '30001'})
+        self.assertEqual(r.status_code, 302)
+
+    def test_normal_accounts_still_need_the_code(self):
+        make_profile('40071', code='Kod-1234')
+        r = self.client.post(LOGIN, {'step': 'chip', 'chip_number': '40071'})
+        self.assertContains(r, 'name="auth_code"')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_unenrolled_normal_account_still_goes_through_code_setup(self):
+        make_profile('40072')
+        r = self.client.post(LOGIN, {'step': 'chip', 'chip_number': '40072'})
+        self.assertContains(r, 'name="new_code"')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_inactive_chip_only_account_cannot_sign_in(self):
+        self.make_chip_only(active=False)
+        self.client.post(LOGIN, {'step': 'chip', 'chip_number': '30001'})
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_the_setting_is_never_honoured_for_an_admin(self):
+        admin = make_profile('21012', role=Profile.ROLE_ADMIN, code='Admin-1234')
+        Profile.objects.filter(pk=admin.pk).update(chip_only_login=True)   # bypasses the form on purpose
+        r = self.client.post(LOGIN, {'step': 'chip', 'chip_number': '21012'})
+        self.assertContains(r, 'name="auth_code"')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_admin_can_switch_it_on_for_a_member_but_not_for_an_admin(self):
+        make_profile('21012', role=Profile.ROLE_ADMIN, code='Admin-1234')
+        member = make_profile('40071', code='Kod-1234')
+        self.client.post(LOGIN, {'step': 'code', 'chip_number': '21012', 'auth_code': 'Admin-1234'})
+        base = {'display_name': 'Jan', 'chip_number': '40071', 'role': 'member', 'is_active_chip': 'on'}
+
+        r = self.client.post(reverse('accounts:user_edit', args=[member.pk]), {**base, 'chip_only_login': 'on'})
+        self.assertEqual(r.status_code, 302)
+        member.refresh_from_db()
+        self.assertTrue(member.chip_only_login)
+
+        r = self.client.post(reverse('accounts:user_edit', args=[member.pk]),
+                             {**base, 'role': 'admin', 'chip_only_login': 'on'})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'nie może logować się samym numerem chip')
+        member.refresh_from_db()
+        self.assertEqual(member.role, Profile.ROLE_MEMBER)
+
+    def test_a_member_cannot_grant_it_to_themselves(self):
+        member = make_profile('40071', code='Kod-1234')
+        self.client.post(LOGIN, {'step': 'code', 'chip_number': '40071', 'auth_code': 'Kod-1234'})
+        r = self.client.post(reverse('accounts:user_edit', args=[member.pk]),
+                             {'display_name': 'x', 'chip_number': '40071', 'role': 'member',
+                              'is_active_chip': 'on', 'chip_only_login': 'on'})
+        self.assertEqual(r.status_code, 403)
+        member.refresh_from_db()
+        self.assertFalse(member.chip_only_login)
+
+    def test_users_panel_marks_chip_only_accounts(self):
+        make_profile('21012', role=Profile.ROLE_ADMIN, code='Admin-1234')
+        self.make_chip_only()
+        self.client.post(LOGIN, {'step': 'code', 'chip_number': '21012', 'auth_code': 'Admin-1234'})
+        self.assertContains(self.client.get(reverse('accounts:user_list')), 'tylko numer chip (bez kodu)')

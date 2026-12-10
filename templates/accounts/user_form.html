@@ -17,6 +17,11 @@
       <label style="display:flex;align-items:center;gap:6px;margin-top:12px">
         {{ form.is_active_chip }} {{ form.is_active_chip.label }}
       </label>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:12px">
+        {{ form.chip_only_login }} {{ form.chip_only_login.label }}
+      </label>
+      <p class="note" style="margin-top:4px">{{ form.chip_only_login.help_text }}</p>
+      {% if form.chip_only_login.errors %}<p class="note" style="color:var(--coral)">{{ form.chip_only_login.errors|join:', ' }}</p>{% endif %}
       <div class="row" style="margin-top:16px">
         <button class="btn primary" type="submit">Zapisz</button>
         <a class="btn ghost" href="{% url 'accounts:user_list' %}">Anuluj</a>
