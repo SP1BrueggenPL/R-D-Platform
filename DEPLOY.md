@@ -74,24 +74,6 @@ python manage.py seed_inno_lab
 python manage.py create_admin_chip --chip 21012 --name "Administrator"
 ```
 
-**Chip sign-in needs an authorization code.** Everyone signs in with chip
-number + a personal code. The first time a chip is used (or after an admin
-resets it under *Użytkownicy → Resetuj kod*, or in Django admin → Profile
-→ action "Resetuj kod autoryzacyjny") the user is asked to choose a code
-(min. 6 characters); only its hash is stored, and 5 wrong tries lock that
-chip for 15 minutes. After deploying this change **every existing user —
-admin included — sets their code at their next sign-in**; until they do,
-anyone who knows a not-yet-enrolled chip number could claim it, so have the
-team sign in promptly. The migration (`accounts.0003`) is applied at startup
-like every other one.
-
-**Chip-only accounts (the one exception).** An admin can tick *Logowanie samym
-numerem chip* on a user (Użytkownicy → Edytuj) so that account signs in with the
-chip number alone, no code — meant for shared shop-floor terminals. Anyone who
-knows that chip number gets in, so it is off by default, only admins can switch
-it on, and it is never honoured for an administrator account (the form refuses
-it and the login ignores it even if set directly in the database).
-
 ## The standalone Inno Session Lab file
 
 `/inno-session-lab/` serves `inno_lab/legacy/inno_session_lab.html`.
